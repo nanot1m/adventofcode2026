@@ -1,6 +1,7 @@
 // @ts-check
 
 import { range } from "../modules/itertools.js"
+import { mod } from "../modules/lib.js"
 import { t } from "../modules/parser.js"
 
 export const useExample = false
@@ -28,13 +29,8 @@ export function part1(input) {
 	let dist = 0
 	let cur = 0
 	for (const ch of input) {
-		const val = colors[ch]
-		if (val > cur) {
-			dist += val - cur
-		} else {
-			dist += val + 6 - cur
-		}
-		cur = val
+		dist += ((colors[ch] - cur + 5) % 6) + 1
+		cur = colors[ch]
 	}
 	return dist
 }
@@ -43,28 +39,23 @@ export function part1(input) {
  * @param {InputType} input
  */
 export function part2(input) {
-	/** @type {Array<number>} */
-	const programMap = Array(6).fill(0)
+	const counts = input
+		.values()
+		.map((x) => colors[x])
+		.countFrequencies()
 
-	for (const ch of input) {
-		programMap[colors[ch]]++
-	}
-
-	let dist = programMap[0] * 6
+	let dist = (counts.get(0) ?? 0) * 6
 	let cur = 0
 
 	for (let val = 5; val > 0; val--) {
-		if (programMap[val] < 1) continue
+		const count = counts.get(val) ?? 0
+		if (count === 0) continue
 
 		// first roundtrip
-		if (val > cur) {
-			dist += val - cur
-		} else {
-			dist += val + 6 - cur
-		}
+		dist += ((val - cur + 5) % 6) + 1
 
 		// all the rest roundtrips
-		dist += 6 * (programMap[val] - 1)
+		dist += 6 * (count - 1)
 		cur = val
 	}
 

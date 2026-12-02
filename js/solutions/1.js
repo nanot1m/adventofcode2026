@@ -18,13 +18,13 @@ export const parseInput = t.arr(t.int()).parse
 export function part1(input) {
 	return input
 		.values()
-		.groupBy(id)
-		.values()
+		.countFrequencies()
+		.entries()
 		.toArray()
-		.sort((a, b) => b.length - a.length)
+		.sort(([, a], [, b]) => b - a)
 		.values()
-		.map((x) => x[0])
 		.take(3)
+		.map(([value]) => value)
 		.product()
 }
 
@@ -34,12 +34,12 @@ export function part1(input) {
 export function part2(input) {
 	return input
 		.values()
-		.groupBy(id)
-		.values()
+		.countFrequencies()
+		.entries()
 		.toArray()
-		.sort((a, b) => a.length - b.length)
+		.sort(([, a], [, b]) => a - b)
 		.values()
-		.map((x) => x[0])
 		.take(3)
+		.map(([value]) => value)
 		.product()
 }
