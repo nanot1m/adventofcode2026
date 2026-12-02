@@ -1,6 +1,6 @@
 // @ts-check
 
-import { range } from "../modules/itertools.js"
+import { concat, range } from "../modules/itertools.js"
 import { mod } from "../modules/lib.js"
 import { t } from "../modules/parser.js"
 
@@ -24,17 +24,11 @@ export const parseInput = t
 	.arr(t.enum("r", "o", "y", "g", "b", "v"), "")
 	.map((x) => x.map((y) => colors[y])).parse
 
-/** @param {Iterable<number>} positions */
-function* fromRed(positions) {
-	yield colors.r
-	yield* positions
-}
-
 /**
  * @param {InputType} input
  */
 export function part1(input) {
-	return fromRed(input)
+	return concat([colors.r], input)
 		.windowed(2)
 		.sum(([cur, next]) => mod(next - cur - 1, 6) + 1)
 }
@@ -49,7 +43,7 @@ export function part2(input) {
 		.map((val) => val % 6)
 		.filter((val) => counts.has(val))
 
-	return fromRed(occupied)
+	return concat([colors.r], occupied)
 		.windowed(2)
 		.sum(([cur, next]) => {
 			const first = mod(next - cur - 1, 6) + 1

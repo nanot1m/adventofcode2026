@@ -9,6 +9,16 @@
 export const it = Iterator.from
 
 /**
+ * @template T
+ * @param {...Iterable<T>} iterables
+ */
+export function* concat(...iterables) {
+	for (const iterable of iterables) {
+		yield* iterable
+	}
+}
+
+/**
  * @param {number} [start]
  * @param {number} [end]
  * @param {number} [step]
