@@ -20,44 +20,40 @@ const colors = {
 
 /** @typedef {ReturnType<typeof parseInput>} InputType */
 
-export const parseInput = t.arr(t.enum("r", "o", "y", "g", "b", "v"), "").parse
+export const parseInput = t
+	.arr(t.enum("r", "o", "y", "g", "b", "v"), "")
+	.map((x) => x.map((y) => colors[y])).parse
+
+/** @param {Iterable<number>} positions */
+function* fromRed(positions) {
+	yield colors.r
+	yield* positions
+}
 
 /**
  * @param {InputType} input
  */
 export function part1(input) {
-	let dist = 0
-	let cur = 0
-	for (const ch of input) {
-		dist += mod(colors[ch] - cur - 1, 6) + 1
-		cur = colors[ch]
-	}
-	return dist
+	return fromRed(input)
+		.windowed(2)
+		.sum(([cur, next]) => mod(next - cur - 1, 6) + 1)
 }
 
 /**
  * @param {InputType} input
  */
 export function part2(input) {
-	const counts = input
-		.values()
-		.map((x) => colors[x])
-		.countFrequencies()
+	const counts = input.values().countFrequencies()
 
-	let dist = (counts.get(0) ?? 0) * 6
-	let cur = 0
+	const occupied = range(6, 0, -1)
+		.map((val) => val % 6)
+		.filter((val) => counts.has(val))
 
-	for (const val of range(5, 0, -1)) {
-		const count = counts.get(val) ?? 0
-		if (count === 0) continue
-
-		// first roundtrip
-		dist += mod(val - cur - 1, 6) + 1
-
-		// all the rest roundtrips
-		dist += 6 * (count - 1)
-		cur = val
-	}
-
-	return dist
+	return fromRed(occupied)
+		.windowed(2)
+		.sum(([cur, next]) => {
+			const first = mod(next - cur - 1, 6) + 1
+			const repeats = (counts.get(next) ?? 0) - 1
+			return first + 6 * repeats
+		})
 }
