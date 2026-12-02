@@ -1,6 +1,5 @@
 // @ts-check
 
-import { id } from "../modules/lib.js"
 import { t } from "../modules/parser.js"
 
 export const useExample = false
@@ -20,9 +19,7 @@ export function part1(input) {
 		.values()
 		.countFrequencies()
 		.entries()
-		.toArray()
 		.sort(([, a], [, b]) => b - a)
-		.values()
 		.take(3)
 		.map(([value]) => value)
 		.product()
@@ -36,9 +33,7 @@ export function part2(input) {
 		.values()
 		.countFrequencies()
 		.entries()
-		.toArray()
 		.sort(([, a], [, b]) => a - b)
-		.values()
 		.take(3)
 		.map(([value]) => value)
 		.product()

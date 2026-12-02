@@ -333,6 +333,16 @@ Iterator.prototype.countFrequencies = function () {
 }
 
 /**
+ * Eagerly consumes a finite iterator and returns its values in sorted order.
+ * @template T
+ * @this {IteratorObject<T>}
+ * @param {(a: T, b: T) => number} [compareFn]
+ */
+Iterator.prototype.sort = function (compareFn) {
+	return this.toArray().sort(compareFn).values()
+}
+
+/**
  * @template T
  *
  * @param {T[]} xs

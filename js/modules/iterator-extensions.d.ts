@@ -24,6 +24,8 @@ declare global {
 		toMap<K, V>(keySelector: (x: T) => K, valueSelector: (x: T, map: Map<K, V>) => V): Map<K, V>
 		combinations(size: number): IteratorObject<T[]>
 		countFrequencies(): Map<T, number>
+		/** Eagerly consumes a finite iterator and returns its values in sorted order. */
+		sort(compareFn?: (a: T, b: T) => number): IteratorObject<T>
 		tap(fn: (x: T) => void): IteratorObject<T>
 		chain<U>(fn: (x: Iterable<T>) => IteratorObject<U>): IteratorObject<U>
 		skip(count: number): IteratorObject<T>
