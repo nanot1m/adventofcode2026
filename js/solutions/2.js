@@ -29,7 +29,7 @@ export function part1(input) {
 	let dist = 0
 	let cur = 0
 	for (const ch of input) {
-		dist += ((colors[ch] - cur + 5) % 6) + 1
+		dist += mod(colors[ch] - cur - 1, 6) + 1
 		cur = colors[ch]
 	}
 	return dist
@@ -47,12 +47,12 @@ export function part2(input) {
 	let dist = (counts.get(0) ?? 0) * 6
 	let cur = 0
 
-	for (let val = 5; val > 0; val--) {
+	for (const val of range(5, 0, -1)) {
 		const count = counts.get(val) ?? 0
 		if (count === 0) continue
 
 		// first roundtrip
-		dist += ((val - cur + 5) % 6) + 1
+		dist += mod(val - cur - 1, 6) + 1
 
 		// all the rest roundtrips
 		dist += 6 * (count - 1)
