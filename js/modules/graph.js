@@ -77,7 +77,8 @@ export function* bfs(getNext, starts, valToHash) {
 	/** @type {Map<unknown, PathItem<T>>} */
 	const visited = new Map()
 
-	const queue = starts.map(
+	/** @type {(PathItem<T> | undefined)[]} */
+	let queue = starts.map(
 		(start) =>
 			/** @type {PathItem<T>} */ ({
 				distance: 0,
@@ -87,8 +88,17 @@ export function* bfs(getNext, starts, valToHash) {
 			}),
 	)
 
-	while (queue.length) {
-		const current = queue.shift()
+	let head = 0
+	while (head < queue.length) {
+		const current = queue[head]
+		queue[head] = undefined
+		head++
+
+		// Copy only when at least half the array has been consumed.
+		if (head >= 1024 && head * 2 >= queue.length) {
+			queue = queue.slice(head)
+			head = 0
+		}
 
 		if (valToHash) {
 			const hash = valToHash(current.value)

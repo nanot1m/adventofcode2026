@@ -1,4 +1,37 @@
 import { add, lcm, mul } from "./lib.js"
+import { bfs, dfs, dijkstra } from "./graph.js"
+
+/** @import { PathItem } from "./graph.js" */
+
+/**
+ * @template T
+ * @this {IteratorObject<T>}
+ * @param {(value: T, step: PathItem<T>) => Iterable<T>} getNext
+ * @param {(value: T) => unknown} [valToHash]
+ */
+Iterator.prototype.bfs = function (getNext, valToHash) {
+	return bfs(getNext, this.toArray(), valToHash)
+}
+
+/**
+ * @template T
+ * @this {IteratorObject<T>}
+ * @param {(value: T, step: PathItem<T>) => Iterable<T>} getNext
+ * @param {(value: T) => unknown} [valToHash]
+ */
+Iterator.prototype.dfs = function (getNext, valToHash) {
+	return dfs(getNext, this.toArray(), valToHash)
+}
+
+/**
+ * @template T
+ * @this {IteratorObject<{value: T, distance: number}>}
+ * @param {(value: T, step: PathItem<T>) => Iterable<{value: T, distance: number}>} getNext
+ * @param {(value: T) => unknown} [valToHash]
+ */
+Iterator.prototype.dijkstra = function (getNext, valToHash) {
+	return dijkstra(getNext, this.toArray(), valToHash)
+}
 
 Iterator.prototype.first = function () {
 	for (const x of this) {
@@ -402,6 +435,82 @@ Iterator.prototype.partition = function (predicate) {
 
 Iterator.prototype.combinations = function (/** @type {number} */ count) {
 	return combinations(this.toArray(), count)
+}
+
+/**
+ * Yields ordered selections, treating equal values at different positions as separate choices.
+ * @template T
+ * @param {T[]} xs
+ * @param {number} [count]
+ * @returns {IteratorObject<T[]>}
+ */
+export function* permutations(xs, count = xs.length) {
+	if (!Number.isInteger(count) || count < 0 || count > xs.length) {
+		return
+	}
+
+	const used = new Set()
+	/** @type {T[]} */
+	const current = []
+
+	/** @returns {Generator<T[]>} */
+	function* visit() {
+		if (current.length === count) {
+			yield current.slice()
+			return
+		}
+
+		for (let i = 0; i < xs.length; i++) {
+			if (used.has(i)) {
+				continue
+			}
+			used.add(i)
+			current.push(xs[i])
+			yield* visit()
+			current.pop()
+			used.delete(i)
+		}
+	}
+
+	yield* visit()
+}
+
+/**
+ * Yields ordered selections that can reuse any input position.
+ * @template T
+ * @param {T[]} xs
+ * @param {number} [count]
+ * @returns {IteratorObject<T[]>}
+ */
+export function* permutationsWithRepetition(xs, count = xs.length) {
+	if (!Number.isInteger(count) || count < 0 || (count > 0 && xs.length === 0)) {
+		return
+	}
+
+	/** @type {number[]} */
+	const indices = Array(count).fill(0)
+	while (true) {
+		yield indices.map((index) => xs[index])
+
+		// Advance the rightmost index and carry through positions that wrap.
+		let position = count - 1
+		while (position >= 0 && indices[position] + 1 >= xs.length) {
+			indices[position] = 0
+			position--
+		}
+		if (position < 0) {
+			return
+		}
+		indices[position]++
+	}
+}
+
+Iterator.prototype.permutations = function (/** @type {number | undefined} */ count) {
+	return permutations(this.toArray(), count)
+}
+
+Iterator.prototype.permutationsWithRepetition = function (/** @type {number | undefined} */ count) {
+	return permutationsWithRepetition(this.toArray(), count)
 }
 
 /**

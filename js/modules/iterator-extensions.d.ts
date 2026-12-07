@@ -1,7 +1,15 @@
 import { indexed } from "./iterator-extensions.js"
+import type { PathItem } from "./graph.js"
 
 declare global {
 	interface IteratorObject<T> {
+		bfs(getNext: (value: T, step: PathItem<T>) => Iterable<T>, valToHash?: (value: T) => unknown): IteratorObject<PathItem<T>>
+		dfs(getNext: (value: T, step: PathItem<T>) => Iterable<T>, valToHash?: (value: T) => unknown): IteratorObject<PathItem<T>>
+		dijkstra<U>(
+			this: IteratorObject<{ value: U, distance: number }>,
+			getNext: (value: U, step: PathItem<U>) => Iterable<{ value: U, distance: number }>,
+			valToHash?: (value: U) => unknown,
+		): IteratorObject<PathItem<U>>
 		first(): T | undefined
 		firstOrDefault(defaultValue: T): T
 		last(): T | undefined
@@ -23,6 +31,10 @@ declare global {
 		minBy(mapFn: (x: T) => string | number): T
 		toMap<K, V>(keySelector: (x: T) => K, valueSelector: (x: T, map: Map<K, V>) => V): Map<K, V>
 		combinations(size: number): IteratorObject<T[]>
+		/** Consumes a finite iterator and lazily yields ordered selections of the given size. Defaults to the full input length. */
+		permutations(size?: number): IteratorObject<T[]>
+		/** Yields ordered selections with reuse. Defaults to the full input length. */
+		permutationsWithRepetition(size?: number): IteratorObject<T[]>
 		countFrequencies(): Map<T, number>
 		/** Eagerly consumes a finite iterator and returns its values in sorted order. */
 		sort(compareFn?: (a: T, b: T) => number): IteratorObject<T>
@@ -42,4 +54,5 @@ declare global {
 	}
 }
 
-export {}
+export function permutations<T>(xs: T[], count?: number): IteratorObject<T[]>
+export function permutationsWithRepetition<T>(xs: T[], count?: number): IteratorObject<T[]>
