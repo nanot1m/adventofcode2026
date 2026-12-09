@@ -244,6 +244,68 @@ export class Map2d {
 	}
 
 	/**
+	 * Rotates this map 90 degrees, keeping the top-left bound fixed.
+	 * @param {"cw" | "ccw"} [direction]
+	 */
+	rotate(direction = "cw") {
+		const { minX, minY, maxX, maxY } = this.bounds
+		return this.#transformPositions(([x, y]) =>
+			direction === "cw"
+				? V.vec(minX + (maxY - y), minY + (x - minX))
+				: V.vec(minX + (y - minY), minY + (maxX - x)),
+		)
+	}
+
+	/**
+	 * Swaps rows and columns in place, keeping the top-left bound fixed.
+	 */
+	transpose() {
+		const { minX, minY } = this.bounds
+		return this.#transformPositions(([x, y]) =>
+			V.vec(minX + (y - minY), minY + (x - minX)),
+		)
+	}
+
+	/**
+	 * Mirrors this map within its current bounds.
+	 * @param {"horizontal" | "vertical"} [direction]
+	 */
+	flip(direction = "horizontal") {
+		const { minX, minY, maxX, maxY } = this.bounds
+		return this.#transformPositions(([x, y]) =>
+			direction === "horizontal"
+				? V.vec(minX + (maxX - x), y)
+				: V.vec(x, minY + (maxY - y)),
+		)
+	}
+
+	/**
+	 * Translates this map by the given offset.
+	 * @param {V.Vec2} offset
+	 */
+	moveBy(offset) {
+		return this.#transformPositions((pos) => V.add(pos, offset))
+	}
+
+	/**
+	 * @param {(pos: V.Vec2) => V.Vec2} transform
+	 * @returns {this}
+	 */
+	#transformPositions(transform) {
+		const result = new Map2d()
+		for (const { pos, value } of this) {
+			result.set(transform(pos), value)
+		}
+		this.#data = result.#data
+		this.#minX = result.#minX
+		this.#minY = result.#minY
+		this.#maxX = result.#maxX
+		this.#maxY = result.#maxY
+		this.#needRecalculateBounds = false
+		return this
+	}
+
+	/**
 	 *
 	 * @param {(from: PathItem<T>, to: PathItem<T>) => boolean} canGoFromTo
 	 * @param {V.Vec2} start

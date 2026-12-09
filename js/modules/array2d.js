@@ -86,6 +86,26 @@ export function rotateCCW(xs) {
 }
 
 /**
+ * Mirrors each row from left to right.
+ * @template T
+ * @param {T[][]} xs
+ * @returns {T[][]}
+ */
+export function flipHorizontal(xs) {
+	return xs.map((row) => row.slice().reverse())
+}
+
+/**
+ * Reverses the order of the rows from top to bottom.
+ * @template T
+ * @param {T[][]} xs
+ * @returns {T[][]}
+ */
+export function flipVertical(xs) {
+	return clone(xs).reverse()
+}
+
+/**
  * @param {string} input
  * @returns {string[][]}
  */
