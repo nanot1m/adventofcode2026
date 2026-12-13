@@ -2,6 +2,13 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import "./iterator-extensions.js"
 
+test("join preserves empty fields and accepts a custom separator", () => {
+	assert.equal([].values().join(), "")
+	assert.equal([null, 0, undefined, false].values().join(), ",0,,false")
+	assert.equal(["", "a", "b"].values().join(" / "), " / a / b")
+	assert.equal(Iterator.from("abc").join(""), "abc")
+})
+
 test("groupBySet deduplicates projected values within each group", () => {
 	const edges = ["ab", "ab", "cb", "ac"]
 	const from = edge => edge[0]

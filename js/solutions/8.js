@@ -1,6 +1,7 @@
 // @ts-check
 
 import { range } from "../modules/itertools.js"
+import { dec } from "../modules/lib.js"
 import { t } from "../modules/parser.js"
 
 export const useExample = false
@@ -14,28 +15,26 @@ Password length: 8`
 
 export const parseInput = t.tpl2`\
 Seed: ${t.named("seed", t.str())}
-Password start: ${t.named("start", t.int())}
+Password start: ${t.named("start", t.int().map(dec))}
 Password length: ${t.named("len", t.int())}`.parse
 
 /**
  * @param {InputType} input
  */
-export function part1(input) {
-	return range(input.start - 1, input.start + input.len - 1)
-		.map((i) => getChar(i, input.seed))
-		.toArray()
+export function part1({ seed, start, len }) {
+	return range(start, start + len)
+		.map((i) => getChar(i, seed))
 		.join("")
 }
 
 /**
  * @param {InputType} input
  */
-export function part2(input) {
-	input.start += 100_000_000_000_000
+export function part2({ seed, start, len }) {
+	start += 100_000_000_000_000
 
-	return range(input.start - 1, input.start + input.len - 1)
-		.map((i) => getChar(i, input.seed))
-		.toArray()
+	return range(start, start + len)
+		.map((i) => getChar(i, seed))
 		.join("")
 }
 

@@ -284,6 +284,13 @@ export function inc(x) {
 }
 
 /**
+ * @param {number} x
+ */
+export function dec(x) {
+	return x - 1
+}
+
+/**
  * @param {T} xs
  * @param {number} n
  * @returns {[T, T]}

@@ -82,6 +82,17 @@ Iterator.prototype.for = function (source) {
 	}).for(source)
 }
 
+/** @param {string} [separator] */
+Iterator.prototype.join = function (separator = ",") {
+	let result = ""
+	let prefix = ""
+	for (const item of this) {
+		result += prefix + `${item ?? ""}`
+		prefix = separator
+	}
+	return result
+}
+
 Iterator.prototype.first = function () {
 	for (const x of this) {
 		return x

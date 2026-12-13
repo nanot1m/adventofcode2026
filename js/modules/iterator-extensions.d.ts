@@ -10,6 +10,7 @@ interface Comprehension<T extends unknown[]> {
 
 declare global {
 	interface IteratorObject<T> {
+		join(separator?: string): string
 		/** Inner sources are iterated per outer value. Use a factory for single-use iterators. */
 		for<U>(source: Iterable<U> | ((value: T) => Iterable<U>)): Comprehension<[T, U]>
 		bfs(getNext: (value: T, step: PathItem<T>) => Iterable<T>, valToHash?: (value: T) => unknown): IteratorObject<PathItem<T>>
