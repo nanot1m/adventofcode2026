@@ -3,6 +3,7 @@ import { stripVTControlCharacters } from "node:util"
 import { spawn, spawnSync } from "node:child_process"
 import { readdirSync } from "node:fs"
 import { config } from "./config.js"
+import { createSolution } from "./create-solution.js"
 
 export function solutionDays() {
 	return readdirSync(config.solutionsDir)
@@ -37,7 +38,9 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 	const logs = []
 	let offset = 0
 	let page = 1
-	let days = solutionDays()
+	let creating = false
+	let message = ""
+	let days = [...solutionDays(), null]
 	let selected = Math.max(0, days.indexOf(day))
 	let first = 0
 	let child
@@ -147,16 +150,17 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 		first = Math.max(0, Math.min(first, selected, days.length - count))
 		if (selected >= first + count) first = selected - count + 1
 		const menu = days.slice(first, first + count).map((id, i) =>
-			row((first + i === selected ? "▶  " : "   ") + "Day " + id, first + i === selected ? "1;30;103" : 97))
+			row((first + i === selected ? "▶  " : "   ") + (id ? "Day " + id : "+ New solution"), first + i === selected ? "1;30;103" : 97))
 		if (!menu.length) menu.push(row("No solutions found", 37))
 		const visibleAnswers = final ? content : content.slice(Math.max(0, content.length - available + logPanel.length))
 		const body = day ? [...visibleAnswers, ...logPanel] : menu
 		const brand = room >= 38 ? "✦  Advent of Code 2026" : "AoC 2026"
-		const section = day ? "Day " + String(day).padStart(2, "0") : "Solutions"
+		const section = day ? "Day " + String(day).padStart(2, "0") : creating ? "New solution" : "Solutions"
+		const help = creating ? "Enter create   Esc back" : "N new   Enter open   Q quit"
 		const panel = [
 			border("╭", "╮"), split(brand, section, "1;92", "1;97"), border("├", "┤"),
 			...body,
-			border("├", "┤"), day ? footer : row("Enter open   Q quit   ↑↓ / wheel / click", 96), border("╰", "╯"),
+			border("├", "┤"), day ? footer : row(message || help, 96), border("╰", "╯"),
 		]
 		if (final) {
 			screen.write(panel.join("\n") + "\n")
@@ -168,7 +172,7 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 			const index = y - top - 4
 			if (!day && index >= 0 && index < count) {
 				selected = first + index
-				open(days[selected])
+				choose()
 			} else if (day && index >= 0 && index < visibleAnswers.length) {
 				copyAnswer(rows[content.length - visibleAnswers.length + index][3])
 			} else if (day && y === top + panel.length - 1) {
@@ -184,6 +188,38 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 		})
 		screen.write("\x1b[H" + frame.join("\x1b[K\r\n") + "\x1b[J")
 		tick++
+	}
+
+	function showDays(id, note = "") {
+		creating = false
+		days = [...solutionDays(), null]
+		selected = Math.max(0, days.indexOf(id))
+		first = 0
+		message = note
+	}
+
+	let previous
+	function newSolution() {
+		previous = days[selected]
+		const existing = new Set(solutionDays())
+		const missing = Array.from({ length: 25 }, (_, i) => i + 1).filter(id => !existing.has(id))
+		if (!missing.length) return showDays(previous, "All 25 days exist")
+		creating = true
+		days = missing
+		first = selected = 0
+		message = ""
+	}
+
+	function choose() {
+		const id = days[selected]
+		if (!id) return newSolution()
+		if (!creating) return open(id)
+		try {
+			createSolution(id)
+			showDays(id, `Created ${id}.js · Enter opens`)
+		} catch (error) {
+			showDays(id, error.code === "EEXIST" ? "Day already exists" : `Create failed · ${error.code}`)
+		}
 	}
 
 	function open(id) {
@@ -251,14 +287,14 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 	function back() {
 		feedback = undefined
 		stop()
-		days = solutionDays()
-		selected = Math.max(0, days.indexOf(day))
+		showDays(day)
 		day = undefined
 		watch = true
 		answers.length = logs.length = offset = 0
 	}
 
 	function move(delta) {
+		message = ""
 		if (day) offset = Math.max(0, offset - delta)
 		else selected = Math.max(0, Math.min(days.length - 1, selected + delta))
 	}
@@ -284,9 +320,14 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 			if (key === "q" || key === "\x03") return restore()
 			if (day && (key === "1" || key === "2")) copyAnswer(Number(key) - 1)
 			if (key === "\x1b" || key === "\x7f") {
+				if (creating) {
+					showDays(previous)
+					continue
+				}
 				if (!day) return restore()
 				back()
-			} else if ((key === "\r" || key === "\n") && !day) open(days[selected])
+			} else if ((key === "\r" || key === "\n") && !day) choose()
+			else if (!day && !creating && key.toLowerCase() === "n") newSolution()
 			else if (key === "\x1b[A" || key === "k") move(-1)
 			else if (key === "\x1b[B" || key === "j") move(1)
 			else if (key === "f") offset = 0

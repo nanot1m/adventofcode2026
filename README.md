@@ -18,8 +18,10 @@ npm --prefix js run solve -- 8 --watch
 npm --prefix js run solve -- 8 --plain
 ```
 
-In the dashboard, use arrows and Enter to open a day, Esc to return, and Q to
-quit. Use the wheel or arrow keys to scroll logs. Press 1 or 2 to copy an
+In the dashboard, press N or choose **+ New solution** to pick an unused day.
+Enter creates the file from the template. Press Enter again to run it.
+Use arrows and Enter to open a day, Esc to return, and Q to quit.
+Use the wheel or arrow keys to scroll logs. Press 1 or 2 to copy an
 answer. Copy uses macOS pbcopy, Windows PowerShell, or Linux wl-copy (Wayland)
 or xclip (X11). Use a UTF-8 terminal with mouse reporting for clickable controls.
 The plain runner works without an interactive terminal.
