@@ -1,0 +1,24 @@
+name: Cross-platform checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm --prefix js ci
+      - run: npm --prefix js test
+      - run: npm --prefix js run lint
+      - run: npm --prefix js run typecheck:iterators
+      - run: npm --prefix js run solve -- --plain
+      - run: npm --prefix html ci
+      - run: npm --prefix html run build
+      - run: cargo check --manifest-path rust/Cargo.toml

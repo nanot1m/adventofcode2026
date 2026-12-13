@@ -4,6 +4,7 @@
 	"description": "",
 	"main": "index.js",
 	"scripts": {
+		"start": "node js/scripts/solve.js",
 		"predeploy": "cd html && npm run build && cd ..",
 		"deploy": "npx gh-pages -d html/dist"
 	},

@@ -5,10 +5,12 @@
 	"main": "scripts/solve.js",
 	"type": "module",
 	"scripts": {
+		"start": "node scripts/solve.js",
 		"lint": "eslint .",
 		"typecheck:iterators": "node node_modules/@typescript/native/bin/tsc --allowJs --noEmit --strict --strictNullChecks false --skipLibCheck --target esnext --module nodenext modules/iterator-extensions.type-test.ts",
-		"test": "node --import ./modules/iterator-extensions.js --test modules/*.test.js",
+		"test": "node --import ./modules/iterator-extensions.js --test modules/*.test.js infra/dashboard.test.js",
 		"solve": "node scripts/solve.js",
+		"fetch-input": "node scripts/fetch-input.js",
 		"solve:watch": "node scripts/solve.js --watch",
 		"tpl": "node scripts/prepare.js"
 	},

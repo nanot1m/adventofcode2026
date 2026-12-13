@@ -9,14 +9,20 @@
 
 ### JavaScript
 
-Requires Node.js 22 or later.
+Use Node.js 24 on macOS, Windows, or Linux. Run these commands from the repository root.
 
 ```sh
-cd js
-npm ci
-npm run tpl 1
-npm run solve 1
+npm --prefix js ci
+npm start
+npm --prefix js run solve -- 8 --watch
+npm --prefix js run solve -- 8 --plain
 ```
+
+In the dashboard, use arrows and Enter to open a day, Esc to return, and Q to
+quit. Use the wheel or arrow keys to scroll logs. Press 1 or 2 to copy an
+answer. Copy uses macOS pbcopy, Windows PowerShell, or Linux wl-copy (Wayland)
+or xclip (X11). Use a UTF-8 terminal with mouse reporting for clickable controls.
+The plain runner works without an interactive terminal.
 
 ### Rust
 
@@ -24,7 +30,6 @@ From the repository root, copy the starter to a day-specific binary and set
 `DAY` in that file to the matching day number.
 
 ```sh
-cp rust/src/bin/day-tpl.rs rust/src/bin/day01.rs
-make fetch-input DAY=1
-make run DAY=1
+npm --prefix js run fetch-input -- 1
+cargo run --manifest-path rust/Cargo.toml --bin day01
 ```

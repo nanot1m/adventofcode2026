@@ -5,7 +5,9 @@ use std::path::PathBuf;
 /// Read the full input file for the given day (e.g. day=1 -> "../input/day1.input.txt").
 /// Returns the file contents as a String (with trailing newline trimmed).
 pub fn read_input(day: usize) -> io::Result<String> {
-    let path = PathBuf::from(format!("../input/day{}.input.txt", day));
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../input")
+        .join(format!("day{day}.input.txt"));
     let mut s = fs::read_to_string(path)?;
     // Trim a single trailing newline (common for puzzle inputs) but preserve other whitespace.
     if s.ends_with('\n') {

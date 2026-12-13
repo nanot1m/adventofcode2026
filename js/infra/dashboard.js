@@ -17,11 +17,12 @@ function copyText(text) {
 	const command = process.platform === "win32"
 		? ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
 			"[Console]::InputEncoding = [Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd()) -ErrorAction Stop"]
-		: process.platform === "darwin" ? ["pbcopy"]
+		: process.platform === "darwin" ? ["/usr/bin/pbcopy"]
 		: process.env.WAYLAND_DISPLAY ? ["wl-copy"] : ["xclip", "-selection", "clipboard"]
 	const [program, ...args] = command
 	return new Promise(resolve => {
 		const proc = spawn(program, args, {
+			env: process.platform === "darwin" ? { ...process.env, LC_ALL: "en_US.UTF-8" } : process.env,
 			stdio: ["pipe", "ignore", "ignore"], windowsHide: true, timeout: 3000,
 		})
 		proc.once("error", () => resolve(false))
@@ -31,8 +32,7 @@ function copyText(text) {
 	})
 }
 
-export function showDashboard(day, watch) {
-	const screen = process.stdout
+export function showDashboard(day, watch, screen = process.stdout, keyboard = process.stdin) {
 	const answers = []
 	const logs = []
 	let offset = 0
@@ -263,14 +263,30 @@ export function showDashboard(day, watch) {
 		else selected = Math.max(0, Math.min(days.length - 1, selected + delta))
 	}
 
+	let pending = ""
+	let escapeTimer
 	function input(data) {
-		for (const key of data.toString().match(/\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[(?:[AB]|[56]~)|[\s\S]/g) ?? []) {
+		clearTimeout(escapeTimer)
+		const text = pending + data.toString()
+		// A terminal can deliver a single mouse or arrow sequence in several reads.
+		pending = text.match(/\x1b(?:\[[0-9;<]*)?$/)?.[0] ?? ""
+		if (pending) {
+			escapeTimer = setTimeout(() => {
+				if (pending === "\x1b") handleKeys(pending)
+				pending = ""
+			}, 80)
+		}
+		handleKeys(text.slice(0, text.length - pending.length))
+	}
+
+	function handleKeys(text) {
+		for (const key of text.match(/\x1b\[[0-9;<]*[A-Za-z~]|[\s\S]/g) ?? []) {
 			if (key === "q" || key === "\x03") return restore()
 			if (day && (key === "1" || key === "2")) copyAnswer(Number(key) - 1)
 			if (key === "\x1b" || key === "\x7f") {
 				if (!day) return restore()
 				back()
-			} else if (key === "\r" && !day) open(days[selected])
+			} else if ((key === "\r" || key === "\n") && !day) open(days[selected])
 			else if (key === "\x1b[A" || key === "k") move(-1)
 			else if (key === "\x1b[B" || key === "j") move(1)
 			else if (key === "f") offset = 0
@@ -285,8 +301,8 @@ export function showDashboard(day, watch) {
 		if (!closed) draw()
 	}
 
-	process.stdin.setRawMode(true)
-	process.stdin.on("data", input)
+	keyboard.setRawMode(true)
+	keyboard.on("data", input)
 	screen.on("resize", draw)
 	screen.write("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h")
 	if (day) open(day)
@@ -297,10 +313,13 @@ export function showDashboard(day, watch) {
 		if (closed) return
 		closed = true
 		clearInterval(timer)
+		clearTimeout(escapeTimer)
 		screen.off("resize", draw)
-		process.stdin.off("data", input)
-		process.stdin.setRawMode(false)
-		process.stdin.pause()
+		keyboard.off("data", input)
+		keyboard.off("end", restore)
+		keyboard.setRawMode(false)
+		keyboard.pause()
+		for (const event of ["exit", "SIGINT", "SIGTERM", "SIGHUP"]) process.off(event, restore)
 		screen.write("\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l")
 		stop()
 		if (day && watch) console.log([title(day), ...answers.flat(), ...logs].join("\n"))
@@ -309,4 +328,6 @@ export function showDashboard(day, watch) {
 	process.once("exit", restore)
 	process.once("SIGINT", restore)
 	process.once("SIGTERM", restore)
+	process.once("SIGHUP", restore)
+	keyboard.once("end", restore)
 }
