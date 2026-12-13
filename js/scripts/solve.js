@@ -1,15 +1,19 @@
 // @ts-check
 import "../modules/iterator-extensions.js"
-import { access, readdir } from "node:fs/promises"
+import { spawn } from "node:child_process"
+import { access } from "node:fs/promises"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { config } from "../infra/config.js"
 import { solution } from "../infra/solution.js"
 import { cachedFetchFromAoC } from "../infra/input.js"
+import { showDashboard, solutionDays } from "../infra/dashboard.js"
 
-const day = parseInt(process.argv[2], 10)
+const args = process.argv.slice(2)
+const arg = args.find((arg) => !arg.startsWith("--"))
+const day = Number(arg)
 
-if (!day) {
+if (arg && (!Number.isInteger(day) || day < 1)) {
 	throw new Error("Please provide a day number as an argument")
 }
 
@@ -28,12 +32,33 @@ function handleError(err) {
 	console.error(err)
 }
 
-execDay(day).then(() => {
-	process.exit(0)
-}, handleError)
+const watch = args.includes("--watch")
+const interactive = process.stdout.isTTY &&
+	process.env.TERM !== "dumb" && !args.includes("--plain") && !process.env.AOC_DASHBOARD
+if (interactive && process.stdin.isTTY) {
+	showDashboard(arg ? day : undefined, watch || !arg)
+} else if (!arg) {
+	for (const id of solutionDays()) console.log("Day " + id)
+} else if (watch) {
+	const watcher = spawn(process.execPath, ["--watch", "--watch-preserve-output", process.argv[1], String(day)], {
+		stdio: "inherit",
+	})
+	watcher.on("exit", (code) => {
+		process.exitCode = code ?? 1
+	})
+} else {
+	console.log(`Advent of Code 2026 | Day ${day}`)
+	execDay(day).then(() => {
+		if (process.env.AOC_DASHBOARD) process.stdout.write("[solve:done]\n", () => process.exit(0))
+		else process.exit(0)
+	}, (error) => {
+		handleError(error)
+		process.exitCode = 1
+	})
+}
 
 /**
- * @param {string | number} day
+ * @param {number} day
  */
 async function execDay(day) {
 	const name = join(config.solutionsDir, `${day}.js`)

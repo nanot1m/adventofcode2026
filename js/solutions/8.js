@@ -48,7 +48,6 @@ export function part2({ seed, start, len }) {
  */
 function getChar(charPos, seed) {
 	const len = seed.length
-
 	if (charPos < len) return seed[charPos]
 
 	const offset = charPos - len
