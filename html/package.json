@@ -7,6 +7,6 @@
 		"build": "parcel build --no-cache --public-url /adventofcode2026/"
 	},
 	"devDependencies": {
-		"parcel": "latest"
+		"parcel": "2.16.4"
 	}
 }

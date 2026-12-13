@@ -1,7 +1,7 @@
 // @ts-check
 
 import { V } from "../modules/index.js"
-import { getOrUpdate, identity } from "../modules/lib.js"
+import { fst, get, identity, snd, tuple } from "../modules/lib.js"
 import { Map2d } from "../modules/map2d.js"
 import { t } from "../modules/parser.js"
 
@@ -24,33 +24,24 @@ export const parseInput = t.arr(t.tuple([t.str(), t.arr(t.str(), ",")], "-")).pa
  * @param {InputType} input
  */
 function buildGrid(input) {
-	/**
-	 * @type {Map<string, Set<string>>}
-	 */
-	const map = input
+	const links = input
 		.values()
-		.flatMap(([key, vals]) =>
-			vals.values().flatMap((v) => [
-				[key, v],
-				[v, key],
-			]),
-		)
-		.toMap(
-			([from]) => from,
-			([from, to], map) => getOrUpdate(map, from, () => new Set()).add(to),
-		)
+		.for(snd)
+		.select(([key], v) => [key, v])
+		.flatMap(([a, b]) => tuple([a, b], [b, a]))
+		.groupBySet(fst, snd)
 
-	const gridSize = Math.sqrt(map.size)
-	const corners = map
+	const gridSize = Math.sqrt(links.size)
+	const corners = links
 		.keys()
-		.filter((id) => map.get(id).size === 2)
+		.filter((id) => links.get(id).size === 2)
 		.toArray()
 
 	/** @param {string} start */
 	function distancesFrom(start) {
 		return Iterator.from([start])
-			.bfs((id) => map.get(id), identity)
-			.toMap((step) => step.value, (step) => step.distance)
+			.bfs((id) => links.get(id), identity)
+			.toMap(get("value"), get("distance"))
 	}
 
 	const cornerA = corners[0]
@@ -63,7 +54,7 @@ function buildGrid(input) {
 	/** @type {Map2d<string>} */
 	const map2d = new Map2d()
 
-	for (const id of map.keys()) {
+	for (const id of links.keys()) {
 		const a = distanceA.get(id)
 		const b = distanceB.get(id)
 		// With corners at (0, 0) and (size - 1, 0):

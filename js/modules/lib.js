@@ -484,6 +484,32 @@ export function isInRange(value, min, max) {
  */
 export const identity = (x) => x
 
+/**
+ * @template {readonly unknown[]} T
+ * @param {T} pair
+ * @returns {T[0]}
+ */
+export const fst = (pair) => pair[0]
+
+/**
+ * @template {readonly unknown[]} T
+ * @param {T} pair
+ * @returns {T[1]}
+ */
+export const snd = (pair) => pair[1]
+
+/**
+ * @template {PropertyKey | object} K
+ * @overload
+ * @param {K} key
+ * @returns {<T extends Map<K, unknown> | (K extends PropertyKey ? Record<K, unknown> : never)>(source: T) =>
+ *   T extends Map<any, infer V> ? V | undefined : T[K & keyof T]}
+ */
+/** @param {any} key */
+export function get(key) {
+	return (/** @type {any} */ source) => source instanceof Map ? source.get(key) : source[key]
+}
+
 const COLORS = {
 	reset: "\x1b[0m",
 	bright: "\x1b[1m",

@@ -1,5 +1,7 @@
 {
   "typescript.tsdk": "./js/node_modules/typescript/lib",
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./js/node_modules/@typescript/native",
   "editor.tabSize": 2,
   "cSpell.words": ["chel", "slon", "toolbelt"]
 }

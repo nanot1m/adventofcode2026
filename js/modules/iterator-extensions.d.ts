@@ -1,8 +1,17 @@
 import { indexed } from "./iterator-extensions.js"
 import type { PathItem } from "./graph.js"
 
+interface Comprehension<T extends unknown[]> {
+	for<U>(source: Iterable<U> | ((...args: T) => Iterable<U>)): Comprehension<[...T, U]>
+	if(predicate: (...args: T) => boolean): Comprehension<T>
+	select(): IteratorObject<T>
+	select<R>(project: (...args: T) => R): IteratorObject<R>
+}
+
 declare global {
 	interface IteratorObject<T> {
+		/** Inner sources are iterated per outer value. Use a factory for single-use iterators. */
+		for<U>(source: Iterable<U> | ((value: T) => Iterable<U>)): Comprehension<[T, U]>
 		bfs(getNext: (value: T, step: PathItem<T>) => Iterable<T>, valToHash?: (value: T) => unknown): IteratorObject<PathItem<T>>
 		dfs(getNext: (value: T, step: PathItem<T>) => Iterable<T>, valToHash?: (value: T) => unknown): IteratorObject<PathItem<T>>
 		dijkstra<U>(
@@ -15,6 +24,9 @@ declare global {
 		last(): T | undefined
 		groupsOf(size: number): IteratorObject<T[]>
 		groupBy<K>(keySelector: (x: T) => K): Map<K, T[]>
+		groupBy<K, V>(keySelector: (x: T) => K, valueSelector: (x: T) => V): Map<K, V[]>
+		groupBySet<K>(keySelector: (x: T) => K): Map<K, Set<T>>
+		groupBySet<K, V>(keySelector: (x: T) => K, valueSelector: (x: T) => V): Map<K, Set<V>>
 		count(predicate?: (x: T) => boolean): number
 		zip<U>(other: Iterable<U>): IteratorObject<[T, U]>
 		indexed(): IteratorObject<[number, T]>

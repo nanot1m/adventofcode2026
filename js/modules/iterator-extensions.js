@@ -1,4 +1,4 @@
-import { add, lcm, mul } from "./lib.js"
+import { add, getOrUpdate, identity, lcm, mul } from "./lib.js"
 import { bfs, dfs, dijkstra } from "./graph.js"
 
 /** @import { PathItem } from "./graph.js" */
@@ -31,6 +31,55 @@ Iterator.prototype.dfs = function (getNext, valToHash) {
  */
 Iterator.prototype.dijkstra = function (getNext, valToHash) {
 	return dijkstra(getNext, this.toArray(), valToHash)
+}
+
+/** @template {unknown[]} T */
+class Comprehension {
+	/** @param {() => Iterable<T>} rows */
+	constructor(rows) {
+		this.rows = rows
+	}
+
+	/**
+	 * Inner sources are iterated once per outer row. Use a factory for single-use iterators.
+	 * @template U
+	 * @param {Iterable<U> | ((...args: T) => Iterable<U>)} source
+	 * @returns {Comprehension<[...T, U]>}
+	 */
+	for(source) {
+		const rows = this.rows
+		return new Comprehension(function* () {
+			for (const row of rows()) {
+				const values = typeof source === "function" ? source(...row) : source
+				for (const value of values) yield /** @type {[...T, U]} */ ([...row, value])
+			}
+		})
+	}
+
+	/** @param {(...args: T) => boolean} predicate */
+	if(predicate) {
+		const rows = this.rows
+		return new Comprehension(function* () {
+			for (const row of rows()) {
+				if (predicate(...row)) yield row
+			}
+		})
+	}
+
+	/**
+	 * @template R
+	 * @param {(...args: T) => R} [project]
+	 */
+	*select(project) {
+		for (const row of this.rows()) yield project ? project(...row) : row
+	}
+}
+
+Iterator.prototype.for = function (source) {
+	const outer = this
+	return new Comprehension(function* () {
+		for (const value of outer) yield [value]
+	}).for(source)
 }
 
 Iterator.prototype.first = function () {
@@ -89,19 +138,18 @@ Iterator.prototype.groupsOf = function* (n) {
 	}
 }
 
-/**
- * @param {(val: K) => T} keyFn
- * @template T
- * @template K
- */
-Iterator.prototype.groupBy = function (keyFn) {
+Iterator.prototype.groupBy = function (keyFn, valueFn = identity) {
 	const map = new Map()
 	for (const x of this) {
-		const key = keyFn(x)
-		if (!map.has(key)) {
-			map.set(key, [])
-		}
-		map.get(key).push(x)
+		getOrUpdate(map, keyFn(x), () => []).push(valueFn(x))
+	}
+	return map
+}
+
+Iterator.prototype.groupBySet = function (keyFn, valueFn = identity) {
+	const map = new Map()
+	for (const x of this) {
+		getOrUpdate(map, keyFn(x), () => new Set()).add(valueFn(x))
 	}
 	return map
 }

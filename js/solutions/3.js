@@ -28,7 +28,11 @@ export function part1(input) {
 	return input
 		.values()
 		.filter(({ value }) => value === "#")
-		.sum(({ pos }) => range(1, width - V.x(pos)).count((dist) => checkSquare(pos, dist)))
+		.map(({ pos }) => pos)
+		.for((pos) => range(1, width - V.x(pos)))
+		.if(checkSquare)
+		.select()
+		.count()
 
 	/**
 	 * @param {import("../modules/vec.js").Vec2} pos
@@ -53,7 +57,7 @@ export function part2(input) {
 		.map((x) => x.pos)
 		.toArray()
 
-	return trees.values().sum((cur) => trees.values().count((next) => checkSquare(cur, next)))
+	return trees.values().for(trees).if(checkSquare).select().count()
 
 	/**
 	 * @param {import("../modules/vec.js").Vec2} pos
