@@ -52,10 +52,8 @@ function getChar(charPos, seed) {
 
 	const offset = charPos - len
 
-	let gen = 0
-	let curSize = 0
-	while (curSize + gen + 1 <= offset) curSize += ++gen
-	const i = offset - curSize
+	const gen = Math.floor((Math.sqrt(8 * offset + 1) - 1) / 2)
+	const i = offset - gen * (gen + 1) / 2
 
 	return getChar(2 * gen - i, seed)
 }
