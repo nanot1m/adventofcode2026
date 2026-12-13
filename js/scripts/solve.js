@@ -2,6 +2,7 @@
 import "../modules/iterator-extensions.js"
 import { access, readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { config } from "../infra/config.js"
 import { solution } from "../infra/solution.js"
 import { cachedFetchFromAoC } from "../infra/input.js"
@@ -45,7 +46,7 @@ async function execDay(day) {
 		throw new Error(messages.join("\n"), { cause: err })
 	}
 
-	const module = await import(name)
+	const module = await import(pathToFileURL(name).href)
 	if (!module.solve && !(module.part1 || module.part2)) {
 		const messages = [
 			`Day ${day} is not implemented`,

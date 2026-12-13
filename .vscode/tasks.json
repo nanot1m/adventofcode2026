@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "JavaScript: solve day", "type": "process", "command": "node", "args": ["scripts/solve.js", "${input:day}"], "options": { "cwd": "${workspaceFolder}/js" }, "problemMatcher": [] },
+    { "label": "JavaScript: new day", "type": "process", "command": "node", "args": ["scripts/prepare.js", "${input:day}"], "options": { "cwd": "${workspaceFolder}/js" }, "problemMatcher": [] },
+    { "label": "Rust: check", "type": "process", "command": "cargo", "args": ["check"], "options": { "cwd": "${workspaceFolder}/rust" }, "problemMatcher": ["$rustc"] },
+    { "label": "Rust: run day", "type": "process", "command": "cargo", "args": ["run", "--bin", "${input:rustBin}"], "options": { "cwd": "${workspaceFolder}/rust" }, "problemMatcher": ["$rustc"] }
+  ],
+  "inputs": [
+    { "id": "day", "type": "promptString", "description": "Day number", "default": "1" },
+    { "id": "rustBin", "type": "promptString", "description": "Rust binary (create from day-tpl.rs first)", "default": "day01" }
+  ]
+}

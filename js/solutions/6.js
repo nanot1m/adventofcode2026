@@ -1,6 +1,7 @@
 // @ts-check
 
 import { V } from "../modules/index.js"
+import { getOrUpdate, identity } from "../modules/lib.js"
 import { Map2d } from "../modules/map2d.js"
 import { t } from "../modules/parser.js"
 
@@ -26,87 +27,52 @@ function buildGrid(input) {
 	/**
 	 * @type {Map<string, Set<string>>}
 	 */
-	const map = new Map()
-
-	for (const [key, vals] of input) {
-		const s = map.get(key) ?? new Set()
-		vals.forEach((v) => {
-			s.add(v)
-			const s2 = map.get(v) ?? new Set()
-			s2.add(key)
-			map.set(v, s2)
-		})
-		map.set(key, s)
-	}
-
-	const angles = map
-		.keys()
-		.filter((key) => map.get(key).size === 2)
-		.toArray()
-	const perimiters = map
-		.keys()
-		.filter((key) => map.get(key).size === 3)
-		.toArray()
+	const map = input
+		.values()
+		.flatMap(([key, vals]) =>
+			vals.values().flatMap((v) => [
+				[key, v],
+				[v, key],
+			]),
+		)
+		.toMap(
+			([from]) => from,
+			([from, to], map) => getOrUpdate(map, from, () => new Set()).add(to),
+		)
 
 	const gridSize = Math.sqrt(map.size)
+	const corners = map
+		.keys()
+		.filter((id) => map.get(id).size === 2)
+		.toArray()
 
-	const used = new Set()
+	/** @param {string} start */
+	function distancesFrom(start) {
+		return Iterator.from([start])
+			.bfs((id) => map.get(id), identity)
+			.toMap((step) => step.value, (step) => step.distance)
+	}
 
-	const angle = angles.at(0)
-	used.add(angle)
-	if (!angle) throw new Error("Angle node not found")
+	const cornerA = corners[0]
+
+	const distanceA = distancesFrom(cornerA)
+	const cornerB = corners.find((id) => distanceA.get(id) === gridSize - 1)
+
+	const distanceB = distancesFrom(cornerB)
 
 	/** @type {Map2d<string>} */
 	const map2d = new Map2d()
 
-	map2d.set(V.vec(0, 0), angle)
+	for (const id of map.keys()) {
+		const a = distanceA.get(id)
+		const b = distanceB.get(id)
+		// With corners at (0, 0) and (size - 1, 0):
+		// a = x + y, b = size - 1 - x + y.
+		const y = (a + b - gridSize + 1) / 2
+		const x = a - y
 
-	// build top
-	let cur = angle
-	let y = 0
-	for (let x = 1; x < gridSize - 1; x++) {
-		const next = perimiters.find((key) => map.get(cur).has(key) && !used.has(key))
-		if (next) {
-			map2d.set(V.vec(x, y), next)
-			used.add(next)
-			cur = next
-		}
+		map2d.set(V.vec(x, y), id)
 	}
-
-	let next = angles.find((x) => map.get(x).has(cur) && !used.has(x))
-	map2d.set(V.vec(gridSize - 1, y), next)
-	used.add(next)
-
-	// build left
-
-	cur = angle
-	let x = 0
-	for (let y = 1; y < gridSize - 1; y++) {
-		const next = perimiters.find((key) => map.get(cur).has(key) && !used.has(key))
-		if (next) {
-			map2d.set(V.vec(x, y), next)
-			used.add(next)
-			cur = next
-		}
-	}
-
-	next = angles.find((x) => map.get(x).has(cur) && !used.has(x))
-	map2d.set(V.vec(x, gridSize - 1), next)
-	used.add(next)
-
-	// build others
-	for (y = 1; y < gridSize; y++)
-		for (x = 1; x < gridSize; x++) {
-			const onTop = map2d.get(V.vec(x, y - 1))
-			const onLeft = map2d.get(V.vec(x - 1, y))
-			const next = map
-				.keys()
-				.find((key) => map.get(key).has(onTop) && map.get(key).has(onLeft) && !used.has(key))
-			if (next) {
-				map2d.set(V.vec(x, y), next)
-				used.add(next)
-			}
-		}
 
 	return { map2d, gridSize }
 }
@@ -125,12 +91,12 @@ export function part1(input) {
 export function part2(input) {
 	const { map2d } = buildGrid(input)
 
-	/*
-	The light with ID 1 goes at coordinates 47,30.
-	The light with ID 2 goes at coordinates 29,59.
-	The light with ID 3 goes at coordinates 56,35.
-	*/
-	const isValid = () => {
+	function align() {
+		const light1 = map2d.values().find(({ value }) => value === "1")
+		map2d.moveBy(V.sub(V.vec(47, 30), light1.pos))
+	}
+
+	function matchesKnownPositions() {
 		return (
 			map2d.get(V.vec(47, 30)) === "1" &&
 			map2d.get(V.vec(29, 59)) === "2" &&
@@ -138,28 +104,17 @@ export function part2(input) {
 		)
 	}
 
-	const align = () => {
-		const curPos1 = map2d.values().find((x) => x.value === "1").pos
-		map2d.moveBy(V.sub(V.vec(47, 30), curPos1))
-	}
-
-	const rotateUntilValid = () => {
+	// Try four rotations, then flip and try the other four orientations.
+	for (let orientation = 0; orientation < 8; orientation++) {
 		align()
-		for (let count = 0; count < 3 && !isValid(); count++) {
-			map2d.rotate("cw")
-			align()
+
+		if (matchesKnownPositions()) {
+			return map2d.values().find(({ value }) => value === "2026").pos
 		}
+
+		map2d.rotate("cw")
+		if (orientation === 3) map2d.flip("vertical")
 	}
 
-	rotateUntilValid()
-	if (!isValid()) {
-		map2d.flip("vertical")
-		rotateUntilValid()
-	}
-
-	if (!isValid()) {
-		throw new Error("Map is invalid")
-	}
-
-	return map2d.values().find((val) => val.value === "2026").pos
+	throw new Error("Map is invalid")
 }
