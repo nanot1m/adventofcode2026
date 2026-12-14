@@ -1,5 +1,5 @@
 import { add, getOrUpdate, identity, lcm, mul } from "./lib.js"
-import { bfs, dfs, dijkstra } from "./graph.js"
+import { astar, bfs, dfs, dijkstra } from "./graph.js"
 
 /** @import { PathItem } from "./graph.js" */
 
@@ -31,6 +31,17 @@ Iterator.prototype.dfs = function (getNext, valToHash) {
  */
 Iterator.prototype.dijkstra = function (getNext, valToHash) {
 	return dijkstra(getNext, this.toArray(), valToHash)
+}
+
+/**
+ * @template T
+ * @this {IteratorObject<{value: T, distance: number}>}
+ * @param {(value: T, step: PathItem<T>) => Iterable<{value: T, distance: number}>} getNext
+ * @param {(value: T) => number} heuristic
+ * @param {(value: T) => unknown} [valToHash]
+ */
+Iterator.prototype.astar = function (getNext, heuristic, valToHash) {
+	return astar(getNext, this, heuristic, valToHash)
 }
 
 /** @template {unknown[]} T */

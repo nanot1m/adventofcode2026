@@ -176,6 +176,56 @@ export function* dijkstra(getNext, starts, valToHash) {
 }
 
 /**
+ * Yields paths in A* expansion order. A state can be yielded again if a cheaper path is found.
+ * With nonnegative edge costs and an admissible heuristic that is zero at each goal,
+ * the first yielded goal has minimum cost. The yielded distance excludes the heuristic.
+ *
+ * @template T
+ * @param {(value: T, step: PathItem<T>) => Iterable<{value: T, distance: number}>} getNext
+ * @param {Iterable<{value: T, distance: number}>} starts
+ * @param {(value: T) => number} heuristic
+ * @param {(value: T) => unknown} [valToHash] Defaults to the value itself.
+ * @returns {IteratorObject<PathItem<T>>}
+ */
+export function* astar(getNext, starts, heuristic, valToHash = (value) => value) {
+	/** @type {Map<unknown, PathItem<T>>} */
+	const best = new Map()
+	/** @type {PriorityQueue<{item: PathItem<T>, hash: unknown, priority: number}>} */
+	const queue = new PriorityQueue((a, b) => a.priority - b.priority)
+
+	/**
+	 * @param {T} value
+	 * @param {number} distance
+	 * @param {PathItem<T>} [parent]
+	 */
+	function enqueue(value, distance, parent) {
+		const hash = valToHash(value)
+		const previous = best.get(hash)
+		if (previous && previous.distance <= distance) {
+			if (previous.distance === distance && parent) previous.predecessors.push(parent)
+			return
+		}
+
+		const item = { value, distance, parent, predecessors: parent ? [parent] : [] }
+		best.set(hash, item)
+		queue.push({ item, hash, priority: distance + heuristic(value) })
+	}
+
+	for (const { value, distance } of starts) enqueue(value, distance)
+
+	while (queue.length) {
+		const { item, hash } = queue.pop()
+		if (best.get(hash) !== item) continue
+
+		yield item
+
+		for (const { value, distance } of getNext(item.value, item)) {
+			enqueue(value, item.distance + distance, item)
+		}
+	}
+}
+
+/**
  * @param {PathItem<T>} step
  *
  * @template T

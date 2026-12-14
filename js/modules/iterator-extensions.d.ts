@@ -20,6 +20,12 @@ declare global {
 			getNext: (value: U, step: PathItem<U>) => Iterable<{ value: U, distance: number }>,
 			valToHash?: (value: U) => unknown,
 		): IteratorObject<PathItem<U>>
+		astar<U>(
+			this: IteratorObject<{ value: U, distance: number }>,
+			getNext: (value: U, step: PathItem<U>) => Iterable<{ value: U, distance: number }>,
+			heuristic: (value: U) => number,
+			valToHash?: (value: U) => unknown,
+		): IteratorObject<PathItem<U>>
 		first(): T | undefined
 		firstOrDefault(defaultValue: T): T
 		last(): T | undefined
