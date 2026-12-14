@@ -5,7 +5,6 @@ import { readdirSync } from "node:fs"
 import { config } from "./config.js"
 import { createSolution } from "./create-solution.js"
 import { fetchTaskPage } from "./task-description.js"
-import { submitAnswer } from "./submit-answer.js"
 
 export function solutionDays() {
 	return readdirSync(config.solutionsDir)
@@ -18,11 +17,14 @@ const paint = (color, text) => `\x1b[${color}m${text}\x1b[0m`
 const title = (day) => `Advent of Code 2026 | Day ${day}`
 const resultsTab = " Results "
 const taskTab = " Task "
-const submitButton = " Submit "
+const copyBlockButton = " Copy "
+const enterDashboard = "\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h"
+const leaveDashboard = "\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l"
 
-function wrapDescription(text, width) {
+function wrapDescription(text, width, codeBlocks) {
 	const lines = []
-	for (let line of text.split(/\r?\n/)) {
+	for (let [index, line] of text.split(/\r?\n/).entries()) {
+		if (codeBlocks?.has(index)) lines.push({ copy: codeBlocks.get(index) })
 		while (line.length > width) {
 			const space = line.lastIndexOf(" ", width)
 			const end = space > 0 ? space : width
@@ -53,16 +55,16 @@ function copyText(text) {
 	})
 }
 
-export function showDashboard(day, watch, screen = process.stdout, keyboard = process.stdin) {
+export function showDashboard(day, watch, screen = process.stdout, keyboard = process.stdin, writeClipboard = copyText) {
 	const answers = []
 	const logs = []
 	let offset = 0
 	let page = 1
 	let showTask = false
+	let selectingText = false
 	let taskOffset = 0
 	let taskError = ""
 	let taskRequest
-	let availableParts = new Set()
 	const descriptions = new Map()
 	let creating = false
 	let message = ""
@@ -73,7 +75,6 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 	let hit = () => {}
 	let status = "Running"
 	let feedback
-	let submitting = false
 	let clipboard = Promise.resolve()
 
 	function selectTab(task) {
@@ -86,10 +87,9 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 		const id = day
 		const request = taskRequest = new AbortController()
 		taskError = ""
-		fetchTaskPage(id, request.signal).then(({ description, availableParts: parts }) => {
+		fetchTaskPage(id, request.signal).then(({ description, codeBlocks }) => {
 			if (taskRequest !== request) return
-			descriptions.set(id, description)
-			availableParts = parts
+			descriptions.set(id, { description, codeBlocks })
 		}, error => {
 			if (taskRequest === request) taskError = `Task unavailable · ${error.message}`
 		}).finally(() => {
@@ -101,12 +101,15 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 
 	function copyAnswer(index) {
 		if (!answers[index]) return
-		const text = answers[index][1]
+		copy(answers[index][1], index)
+	}
+
+	function copy(text, index) {
 		const action = { index, label: "Copying…", color: "1;30;106", until: Infinity }
 		feedback = action
 		draw()
 		clipboard = clipboard.then(async () => {
-			const ok = await copyText(text).catch(() => false)
+			const ok = await writeClipboard(text).catch(() => false)
 			if (closed || feedback !== action) return
 			action.label = ok ? "✓ Copied" : "Copy failed"
 			action.color = ok ? "1;30;102" : "1;97;41"
@@ -115,44 +118,13 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 		})
 	}
 
-	async function sendAnswer(index) {
-		const answer = answers[index]?.[1].trim()
-		if (!availableParts.has(index + 1) || !answer || /[\r\n]/.test(answer) || submitting) return
-		const id = day
-		const action = { index, label: "Submitting…", color: "1;30;106", until: Infinity }
-		submitting = true
-		feedback = action
-		draw()
-		try {
-			const message = await submitAnswer(id, index + 1, answer)
-			if (closed || day !== id) return
-			logs.push(...message.split(/\r?\n/))
-			offset = 0
-			action.label = "Response in logs"
-		} catch (error) {
-			if (closed || day !== id) return
-			logs.push(`Submit failed · ${error.message}`)
-			offset = 0
-			action.label = "Submit failed"
-			action.color = "1;97;41"
-		} finally {
-			submitting = false
-			if (!closed && day === id) {
-				availableParts.clear()
-				taskRequest?.abort()
-				taskRequest = undefined
-				loadTaskPage()
-			}
-			if (feedback === action) action.until = Date.now() + 3000
-			if (!closed) draw()
-		}
-	}
 	let tick = 0
 	const flakes = Array.from({ length: 180 }, () => ({
 		x: Math.random(), y: Math.random(), speed: 0.12 + Math.random() * 0.32,
 	}))
 
 	function draw(final = false) {
+		if (selectingText && !final) return
 		const width = Math.max(1, screen.columns - 1)
 		const height = Math.max(1, screen.rows - 1)
 		if (width < 31 || height < 9) {
@@ -196,8 +168,7 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 				continue
 			}
 			const hint = watch && part && room >= 32 ? "[" + (i + 1) + "] Copy" : ""
-			const canSubmit = hint && availableParts.has(i + 1) && result.trim() && !/[\r\n]/.test(result.trim())
-			rows.push([label, "1;33", elapsed, i, hint, canSubmit])
+			rows.push([label, "1;33", elapsed, i, hint])
 			for (const line of result.split(/\r?\n/)) {
 				for (let j = 0; j < Math.max(line.length, 1); j += room) {
 					rows.push([line.slice(j, j + room), part ? "1;97" : 37, "", i])
@@ -205,17 +176,13 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 			}
 		}
 		if (spacious && parts.length) rows.push(["", 37])
-		const submitButtons = new Map()
-		const content = rows.map(([text, color, time = "", index, hint, canSubmit], rowIndex) => {
+		const content = rows.map(([text, color, time = "", index, hint]) => {
 			const active = feedback && feedback.index === index
 			const button = " " + hint + " "
 			const gap = room - text.length - button.length - time.length - 2
 			if (!hint || gap < 0) return split(text, time, active ? feedback.color : color, 37)
-			const showSubmit = canSubmit && gap >= submitButton.length + 1
-			if (showSubmit) submitButtons.set(rowIndex, text.length + 2 + button.length + 1)
-			return paint(32, "│  ") + paint(color, text) + "  " + paint("1;36", button) +
-				(showSubmit ? " " + paint(submitting ? 37 : "1;36", submitButton) : "") +
-				" ".repeat(gap - (showSubmit ? submitButton.length + 1 : 0)) + paint(37, time) + paint(32, "  │")
+			return paint(32, "│  ") + paint(color, text) + "  " + paint(active ? feedback.color : "1;36", button) +
+				" ".repeat(gap) + paint(37, time) + paint(32, "  │")
 		})
 		const logPanel = []
 		if (!viewingTask && logs.length) {
@@ -234,7 +201,9 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 			for (const line of visible) logPanel.push(row(line, 37))
 		}
 		const controls = room >= 30 ? "Esc back    Q quit" : "Esc    Q"
-		const state = viewingTask ? "T switch tab" : feedback?.label ?? (status + (watch && room >= 41 ? " · Watching" : ""))
+		const taskState = feedback && feedback.index === undefined ? feedback.label :
+			room >= 36 ? "S select  T tab" : "S select"
+		const state = viewingTask ? taskState : feedback?.label ?? (status + (watch && room >= 41 ? " · Watching" : ""))
 		const footer = split(state, controls, status === "Error" ? 91 : 96, 37)
 		const count = Math.min(days.length, available)
 		first = Math.max(0, Math.min(first, selected, days.length - count))
@@ -245,19 +214,24 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 		const visibleAnswers = final ? content : content.slice(Math.max(0, content.length - available + logPanel.length))
 		const body = day ? [...visibleAnswers, ...logPanel] : menu
 		let taskScrollMax = 0
+		const blockButtons = new Map()
 		if (viewingTask) {
-			const description = descriptions.get(day) ?? (taskError || "Loading task…")
-			let wrapped = wrapDescription(description, room)
+			const { description = taskError || "Loading task…", codeBlocks } = descriptions.get(day) ?? {}
+			let wrapped = wrapDescription(description, room, codeBlocks)
 			page = available
-			if (wrapped.length > page) wrapped = wrapDescription(description, room - 2)
+			if (wrapped.length > page) wrapped = wrapDescription(description, room - 2, codeBlocks)
 			taskScrollMax = Math.max(0, wrapped.length - page)
 			taskOffset = Math.min(taskOffset, taskScrollMax)
 			const thumbSize = Math.max(1, Math.floor(page * page / wrapped.length))
 			const thumbStart = taskScrollMax ? Math.round(taskOffset * (page - thumbSize) / taskScrollMax) : 0
 			const visible = wrapped.slice(taskOffset, taskOffset + page).map((line, i) => {
-				if (!taskScrollMax) return row(line, 97)
+				const button = typeof line !== "string"
+				if (button) blockButtons.set(i + 1, line.copy)
+				const text = button ? copyBlockButton : line
+				const color = button ? "1;36" : 97
+				if (!taskScrollMax) return row(text, color)
 				const onThumb = i >= thumbStart && i < thumbStart + thumbSize
-				return paint(32, "│  ") + paint(97, line.padEnd(room - 2)) + " " +
+				return paint(32, "│  ") + paint(color, text.padEnd(room - 2)) + " " +
 					paint(onThumb ? 96 : 36, onThumb ? "█" : "░") + paint(32, "  │")
 			})
 			body.splice(0, body.length, ...visible)
@@ -293,13 +267,11 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 			} else if (viewingTask && taskScrollMax && index >= 1 && index <= available &&
 				x - left - 4 === room - 1) {
 				taskOffset = Math.round((index - 1) * taskScrollMax / (available - 1))
+			} else if (viewingTask && blockButtons.has(index) && x >= left + 4 && x < left + 4 + copyBlockButton.length) {
+				copy(blockButtons.get(index))
 			} else if (day && !viewingTask && index > 0 && index <= visibleAnswers.length) {
 				const rowIndex = content.length - visibleAnswers.length + index - 1
-				const start = submitButtons.get(rowIndex)
-				const column = x - left - 4
-				if (start !== undefined && column >= start && column < start + submitButton.length) {
-					void sendAnswer(rows[rowIndex][3])
-				} else copyAnswer(rows[rowIndex][3])
+				copyAnswer(rows[rowIndex][3])
 			} else if (day && y === top + panel.length - 1) {
 				const button = x - left - 4 - (room - controls.length)
 				if (button >= controls.indexOf("Q") && button < controls.length) restore()
@@ -350,8 +322,6 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 	function open(id) {
 		if (!id || child) return
 		day = id
-		availableParts.clear()
-		loadTaskPage()
 		answers.length = logs.length = offset = 0
 		status = "Running"
 		const flags = watch ? ["--watch", "--watch-preserve-output"] : []
@@ -451,6 +421,19 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 	function handleKeys(text) {
 		for (const key of text.match(/\x1b\[[0-9;<]*[A-Za-z~]|[\s\S]/g) ?? []) {
 			if (key === "q" || key === "\x03") return restore()
+			if (selectingText) {
+				if (key.toLowerCase() === "s" || key === "\x1b") {
+					selectingText = false
+					screen.write(enterDashboard)
+				}
+				continue
+			}
+			if (day && showTask && key.toLowerCase() === "s" && descriptions.has(day)) {
+				selectingText = true
+				const { description } = descriptions.get(day)
+				screen.write(leaveDashboard + "\x1b[H\x1b[2J" + description.replace(/\r?\n/g, "\r\n") + "\r\n")
+				continue
+			}
 			if (day && (key === "1" || key === "2")) copyAnswer(Number(key) - 1)
 			if (key === "\x1b" || key === "\x7f") {
 				if (creating) {
@@ -482,7 +465,7 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 	keyboard.setRawMode(true)
 	keyboard.on("data", input)
 	screen.on("resize", draw)
-	screen.write("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h")
+	screen.write(enterDashboard)
 	if (day) open(day)
 	draw()
 	const timer = setInterval(draw, 100)
@@ -500,7 +483,7 @@ export function showDashboard(day, watch, screen = process.stdout, keyboard = pr
 		keyboard.setRawMode(false)
 		keyboard.pause()
 		for (const event of ["exit", "SIGINT", "SIGTERM", "SIGHUP"]) process.off(event, restore)
-		screen.write("\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l")
+		if (!selectingText) screen.write(leaveDashboard)
 		stop()
 		if (day && watch) console.log([title(day), ...answers.flat(), ...logs].join("\n"))
 		else if (day) draw(true)
